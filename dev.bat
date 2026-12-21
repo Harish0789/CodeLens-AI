@@ -1,19 +1,34 @@
 @echo off
 setlocal
-rem Development mode: API with auto-reload on port 8000, interface with hot reload on port 5173.
 cd /d "%~dp0"
-call tools\windows-env.bat
-if not exist "backend\.venv\Scripts\python.exe" (
-  echo Run start.bat once first - it creates the Python environment.
-  pause
-  goto :eof
+if /i "%~1"=="--check" (
+  call start.bat --check
+  exit /b
 )
-if not exist "frontend\node_modules" (
+if exist "runtime\python.exe" goto :portable
+call start.bat --setup
+if errorlevel 1 goto :failed
+call tools\windows-env.bat
+where npm.cmd >nul 2>&1
+if errorlevel 1 goto :portable
+if not exist "frontend\node_modules\.bin\vite.cmd" (
   pushd frontend
-  call npm ci --no-fund --no-audit || exit /b 1
+  call npm ci --no-fund --no-audit
+  if errorlevel 1 goto :failed
   popd
 )
+echo Starting the development servers. Close both when finished.
 start "CodeLens API" cmd /k "backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend\app --host 127.0.0.1 --port 8000"
-start "CodeLens UI" cmd /k "cd frontend && npm run dev"
-timeout /t 4 /nobreak >nul
-start "" http://localhost:5173
+cd frontend
+call npm run dev -- --open --strictPort
+exit /b
+
+:portable
+echo Opening the prebuilt interface. Use the source download for development.
+call start.bat
+exit /b
+
+:failed
+echo Development setup failed. Check the message above and try again.
+pause
+exit /b 1

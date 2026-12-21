@@ -15,6 +15,12 @@ The default rule-based agent runs locally. Selecting a model provider or asking 
 identify an unknown data structure can send source, input and execution details to that
 provider. Never use confidential examples.
 
+**My API** sends a key through the loopback backend to the HTTPS provider you select.
+Check the destination before entering your key. CodeLens does not save this key in browser
+storage, environment files or metrics. Do not share network captures or provider credentials.
+The update button contacts the public GitHub releases API only on request. Downloaded updates
+are installed manually. Keep personal data and settings out of redistributed folders.
+
 ## Reporting a concern
 
 Use GitHub's private **Report a vulnerability** option if available. Otherwise open

@@ -36,3 +36,29 @@ The test suite skips unavailable toolchains. Include any skips in your pull requ
 Use [GitHub Issues](https://github.com/Harish0789/CodeLens-AI/issues) for ordinary bugs
 and requests. Follow [SECURITY.md](SECURITY.md) for sensitive findings.
 Only submit material you have permission to distribute under the MIT license.
+
+## Refresh the example catalog
+
+After editing `backend/app/data/samples.py`, run `python -m scripts.export_examples` from
+`backend` and commit the generated `frontend/src/examples.json`. Rebuild the frontend.
+The catalog tests compare all entries with the API and check the reference outputs.
+
+## Build the portable release
+
+Use a clean checkout, Windows x64, Python 3.13 and Node 24. Run these PowerShell commands
+from the repository root. The packager checks the embedded runtime and the 23 Python wheel
+hashes before writing the archive. Review the pinned versions and hashes when upgrading.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+node --test frontend/tests/updates.test.js
+python -m pip download --only-binary=:all: --require-hashes -r tools/windows-runtime.txt -d build/win-wheels
+Invoke-WebRequest https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip -OutFile build/python-3.13.17-embed-amd64.zip
+python tools/build_windows.py
+python -m zipfile -e build/CodeLens-AI-Windows-x64.zip build/smoke
+.\build\smoke\CodeLens-AI\start.bat --check
+```
+
+Publish the tested archive under the exact name `CodeLens-AI-Windows-x64.zip` on a stable
+GitHub release tagged `vMAJOR.MINOR.PATCH`. Keep the backend and frontend versions in sync.

@@ -31,3 +31,37 @@ jobs:
       - run: python -m scripts.doctor --require-all
         working-directory: backend
       - run: python -m pytest backend/tests -q -rs
+      - run: node --test frontend/tests/updates.test.js
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Start from source
+        shell: cmd
+        run: call start.bat --check
+      - name: Check recovery after a missing dependency
+        shell: cmd
+        run: |
+          backend\.venv\Scripts\python.exe -m pip uninstall -y fastapi || exit /b 1
+          call dev.bat --check
+      - name: Build portable Windows ZIP
+        run: |
+          python -m pip download --only-binary=:all: --require-hashes -r tools/windows-runtime.txt -d build/win-wheels
+          Invoke-WebRequest https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip -OutFile build/python-3.13.17-embed-amd64.zip
+          python tools/build_windows.py
+          python -m zipfile -e build/CodeLens-AI-Windows-x64.zip "build/Smoke Test"
+      - name: Check the extracted app without system Python or Node
+        shell: cmd
+        run: |
+          set "PATH=%SystemRoot%\System32;%SystemRoot%"
+          set "PIP_NO_INDEX=1"
+          call "build\Smoke Test\CodeLens-AI\start.bat" --check

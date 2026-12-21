@@ -25,14 +25,14 @@ def test_setup_distinguishes_run_only_from_missing(monkeypatch):
 
 def test_reject_unrelated_browser_origins():
     async def run(request):
-        return "accepted"
+        return main.JSONResponse({"ok": True})
 
     def check(origin):
         headers = [(b"host", b"127.0.0.1:8000"), (b"origin", origin)]
-        request = main.Request({"type": "http", "headers": headers})
+        request = main.Request({"type": "http", "path": "/", "headers": headers})
         return asyncio.run(main.local_browser_only(request, run))
 
-    assert check(b"http://127.0.0.1:8000") == "accepted"
-    assert check(b"http://localhost:5173") == "accepted"
+    assert check(b"http://127.0.0.1:8000").headers["cache-control"] == "no-cache"
+    assert check(b"http://localhost:5173").status_code == 200
     assert check(b"https://example.org").status_code == 403
     assert check(b"null").status_code == 403

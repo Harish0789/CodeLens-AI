@@ -140,7 +140,6 @@ export default function CodeEditor({ highlight = null, onRun }) {
           </button>
           {menu === 'examples' && (
             <div className="menu wide" role="menu">
-              {examples.length === 0 && <div className="menu-group">Start the backend to load examples</div>}
               {groups.map((group) => (
                 <div key={group}>
                   <div className="menu-group">{group}</div>

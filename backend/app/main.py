@@ -17,7 +17,6 @@ Endpoints
 from __future__ import annotations
 
 import json
-from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Request
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -30,16 +29,17 @@ from pydantic import BaseModel, Field
 from . import config
 from .agents import concepts, learning
 from .agents.runner import run_agent
+from .agents.personal import Provider
 from .agents.sheet import build_sheet
 from .agents.sheet_generic import build_generic_sheet
 from .analyzer.static import analyze
-from .data.samples import BUGS, example_menu
+from .data.samples import example_menu
 from .evaluation import quiz, store
 from .execution import runners
-from .execution.trace import quick_run, trace_any, trace_program
+from .execution.trace import trace_any, trace_program
 
-VERSION = "2.1.0"
-API_LEVEL = 7
+VERSION = "2.2.0"
+API_LEVEL = 8
 MAX_CODE = 20000
 
 app = FastAPI(title="CodeLens AI", version=VERSION)
@@ -57,7 +57,10 @@ async def local_browser_only(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin is not None and origin not in (*DEV_ORIGINS, f"http://{request.headers['host']}"):
         return JSONResponse({"detail": "Open CodeLens from its local address."}, status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path in ("/", "/index.html"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
@@ -82,6 +85,8 @@ class AgentRequest(CodeRequest):
     question: str = Field(default="", max_length=2000)
     expected_output: str | None = Field(default=None, max_length=10000)
     brain: str = "auto"
+    provider_url: str = Field(default="", max_length=500)
+    provider_model: str = Field(default="", max_length=150)
 
 
 class FeedbackRequest(BaseModel):
@@ -110,20 +115,9 @@ def health() -> dict:
             "languages": runners.available_languages()}
 
 
-@lru_cache(maxsize=1)
-def _examples() -> list[dict]:
-    menu = example_menu()
-    reference = {b["id"]: b for b in BUGS if b.get("give_expected") and b.get("fixed")}
-    for item in menu:
-        bug = reference.get(item["id"])
-        if bug:  # logic errors need the intended output; take it from the reference solution
-            item["expected_output"] = quick_run(bug["fixed"], bug.get("stdin", ""))["stdout"]
-    return menu
-
-
 @app.get("/api/examples")
 def examples() -> list[dict]:
-    return _examples()
+    return example_menu()
 
 
 @app.post("/api/analyze")
@@ -167,13 +161,19 @@ def run_code(req: CodeRequest) -> dict:
 
 
 @app.post("/api/agent/run")
-def agent_run(req: AgentRequest) -> StreamingResponse:
+def agent_run(req: AgentRequest, request: Request) -> StreamingResponse:
     language = _language(req.language)
+    provider = None
+    if req.brain == "personal":
+        try:
+            provider = Provider(req.provider_url, req.provider_model, request.headers.get("x-codelens-key", ""))
+        except ValueError:
+            raise HTTPException(400, "Check the HTTPS base URL, model ID and API key.") from None
 
     def stream():
         for event in run_agent(code=req.code, stdin=req.stdin, language=language, goal=req.goal,
                                question=req.question, expected_output=req.expected_output,
-                               brain=req.brain, seed=req.seed, files=req.files):
+                               brain=req.brain, seed=req.seed, files=req.files, provider=provider):
             yield "data: " + json.dumps(event, ensure_ascii=False, default=str) + "\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream",

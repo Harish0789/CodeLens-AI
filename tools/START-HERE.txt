@@ -1,0 +1,15 @@
+CodeLens AI for Windows x64
+
+1. Right-click the downloaded ZIP and choose Extract All. Use a short, writable path.
+2. In the extracted CodeLens-AI folder, double-click start.bat.
+3. Leave its window open. If the browser does not open, use the address shown there.
+4. Choose Editor > Examples > Running total, then Run. The result should be 13.
+5. Press Ctrl+C in the launcher window to stop CodeLens.
+
+The Python runtime, interface and rule-based agent are included. No setup download or account is required.
+Use only trusted code. Programs can access your files and network. See SECURITY.md.
+Optional languages and API providers need additional tools or credentials. See README.md.
+
+Check for updates contacts GitHub on request. Extract a new release separately.
+Keep your old folder for local data. Never share backend/.env or backend/data.
+Project and source: https://github.com/Harish0789/CodeLens-AI

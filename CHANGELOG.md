@@ -1,5 +1,13 @@
 # Release notes
 
+## 2.2.0
+
+- Start on Windows x64 with a bundled Python runtime and prebuilt interface.
+- Recover interrupted source installs and open the browser when the server is ready.
+- Choose from 71 bundled examples even if the first backend request fails.
+- Check for a newer stable GitHub release from the top bar and download its ZIP.
+- Choose **My API** for optional advice from a compatible Chat Completions provider.
+
 ## 2.1.0
 
 First public release of the exam revision tool.

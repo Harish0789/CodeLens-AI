@@ -3,6 +3,7 @@
 // being studied, and the current agent run.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api, streamAgent } from './api.js'
+import examples from './examples.json'
 
 export const LANGS = {
   python: { label: 'Python', file: 'main.py', ext: 'py', monaco: 'python' },
@@ -120,7 +121,6 @@ export function AppProvider({ children }) {
   const [expected, setExpected] = useState('')
   const [health, setHealth] = useState(null)
   const [online, setOnline] = useState(null)
-  const [examples, setExamples] = useState([])
   const [trace, setTrace] = useState(null)
   const [traceKey, setTraceKey] = useState('')
   const [analysis, setAnalysis] = useState(null)
@@ -181,7 +181,6 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     refreshHealth()
-    api.examples().then(setExamples).catch(() => {})
     const timer = setInterval(refreshHealth, 20000)
     return () => clearInterval(timer)
   }, [refreshHealth])
@@ -286,12 +285,12 @@ export function AppProvider({ children }) {
     setAgent((a) => (a.status === 'running' ? { ...a, status: 'stopped' } : a))
   }, [])
 
-  const runAgent = useCallback(async () => {
+  const runAgent = useCallback(async (personal) => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
     let ready = { stdin: input, seed }
-    if (traced) {
+    if (traced && brain !== 'personal') {
       // the agent must see the same input the learner gave, so collect it first
       setAgent({ ...IDLE_AGENT, status: 'preparing' })
       ready = await ensureRun()
@@ -311,13 +310,13 @@ export function AppProvider({ children }) {
           if (event.type === 'error') return { ...a, error: event.message, status: 'error' }
           return { ...a, events: [...a.events, event] }
         })
-      }, controller.signal)
+      }, controller.signal, personal)
       setAgent((a) => (a.status === 'running' ? { ...a, status: 'error', error: 'The agent stream ended without an answer.' } : a))
       setOnline(true)
     } catch (err) {
       if (err.name === 'AbortError') return
       setAgent((a) => ({ ...a, status: 'error', error: `Could not reach the agent: ${err.message || err}` }))
-      setOnline(false)
+      if (brain !== 'personal') setOnline(false)
     }
   }, [code, language, project, traced, input, seed, goal, question, brain, expected, ensureRun])
 
@@ -487,7 +486,7 @@ export function AppProvider({ children }) {
     brain, setBrain, agent, runAgent, stopAgent, rateAgent, loadExample, openFile, noteLearned, dropLearned, applyFix, refreshHealth,
   }), [page, dark, language, setLanguage, code, setCode, stdin, setStdin, typed, input, seed,
     files, view, program, filename, project, signature, traced, setViewText, selectFile, addFile, renameFile, closeFile,
-    expected, health, online, examples, trace, stale, waitingForInput, analysis, running, run, answer, endInput, ensureRun,
+    expected, health, online, trace, stale, waitingForInput, analysis, running, run, answer, endInput, ensureRun,
     keepAnswers, step, reveal, showLine, goal, question, brain, agent, runAgent, stopAgent, rateAgent, loadExample,
     applyFix, refreshHealth, openFile, noteLearned, dropLearned])
 

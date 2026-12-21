@@ -701,3 +701,10 @@ table.trace tr.gap td { text-align: center; color: var(--muted); font-style: ita
 .language-check .limited { color: var(--amber); }
 .language-check small, .language-check p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .language-check p { border-top: 1px solid var(--line); padding-top: 12px; }
+.personal-api { display: grid; gap: 10px; padding: 14px; margin: 0 0 16px; border-radius: 12px; border: 1px solid var(--line); font-size: 13px; min-width: 0; }
+.personal-api legend { font-weight: 700; padding: 0 6px; }
+.personal-api .field { display: block; margin-top: 4px; }
+.update-menu { position: absolute; top: calc(100% + 10px); right: 0; z-index: 80; width: min(320px, 85vw); display: grid; gap: 12px; padding: 16px; font-size: 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 14px; }
+.update-menu a:not(.btn) { color: inherit; text-decoration: underline; }
+@media (max-width: 1150px) { .update-label { display: none; } }
+@media (max-width: 700px) { .update-menu { position: fixed; top: 68px; right: 12px; } }

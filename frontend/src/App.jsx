@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BarChart3, BookOpen, Bot, Code2, Eye, GraduationCap, Home as HomeIcon, Moon, PanelLeftClose, PanelLeftOpen, RefreshCcw, Sun, TableProperties } from 'lucide-react'
 import { useApp } from './store.jsx'
+import Updates from './components/Updates.jsx'
 import Home from './pages/Home.jsx'
 import EditorPage from './pages/EditorPage.jsx'
 import VisualizerPage from './pages/VisualizerPage.jsx'
@@ -11,7 +12,7 @@ import SheetPage from './pages/SheetPage.jsx'
 
 // What this interface needs from the engine (backend). An engine that reports less was started
 // before the latest update: it has to be restarted, or pages will show old or missing results.
-const NEEDS_API = 7
+const NEEDS_API = 8
 
 const PAGES = [
   { name: 'Home', icon: HomeIcon, view: Home, subtitle: 'Write · Run · Visualize · Understand' },
@@ -24,10 +25,11 @@ const PAGES = [
 ]
 
 export default function App() {
-  const { page, setPage, dark, setDark, online, health } = useApp()
+  const { page, setPage, dark, setDark, online, health, brain: selection } = useApp()
   const current = PAGES.find((p) => p.name === page) || PAGES[0]
   const View = current.view
-  const brain = health?.brains?.find((b) => b.id === health.default_brain)
+  const brain = selection === 'personal' ? { label: 'My API' }
+    : health?.brains?.find((b) => b.id === (selection === 'auto' ? health.default_brain : selection))
   // the sidebar can be folded down to its icons to give the page more room
   const [folded, setFolded] = useState(() => localStorage.getItem('codelens-sidebar') === 'folded')
   useEffect(() => { localStorage.setItem('codelens-sidebar', folded ? 'folded' : 'open') }, [folded])
@@ -79,8 +81,9 @@ export default function App() {
             </div>
           </div>
           <div className="top-actions">
+            {health?.version && <Updates version={health.version} />}
             {brain && (
-              <button className="brain-chip" onClick={() => setPage('AI Agent')} title="The reasoning engine the agent uses by default">
+              <button className="brain-chip" onClick={() => setPage('AI Agent')} title="Choose the agent brain">
                 <span className="dot on" />Agent brain: {brain.label}
               </button>
             )}

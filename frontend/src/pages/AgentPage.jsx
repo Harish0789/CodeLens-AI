@@ -154,6 +154,12 @@ export default function AgentPage() {
   const app = useApp()
   const { goal, setGoal, question, setQuestion, brain, setBrain, expected, setExpected, agent, runAgent, stopAgent, rateAgent, health, language, trace, stale } = app
   const [showExpected, setShowExpected] = useState(false)
+  const [base, setBase] = useState('https://api.openai.com/v1')
+  const [model, setModel] = useState('')
+  const [key, setKey] = useState('')
+  const personal = brain === 'personal'
+  const complete = /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w./-]*)?$/i.test(base.trim())
+    && !base.trim().includes('/chat/completions') && model.trim() && key.trim()
   const bottom = useRef(null)
   const running = agent.status === 'running' || agent.status === 'preparing'
   const brains = health?.brains || []
@@ -175,12 +181,34 @@ export default function AgentPage() {
       <Card title="AI Agent" icon={<Bot size={18} />}
         right={(
           <label className="row small muted" style={{ gap: 6 }}>Brain
-            <select className="field" style={{ width: 'auto', padding: '5px 8px', fontWeight: 600 }} value={brain} onChange={(e) => setBrain(e.target.value)} aria-label="Agent brain">
+            <select className="field" style={{ width: 'auto', padding: '5px 8px', fontWeight: 600 }} value={brain} disabled={running} onChange={(e) => { setKey(''); setBrain(e.target.value) }} aria-label="Agent brain">
               <option value="auto">Auto{health ? ` (${brains.find((b) => b.id === health.default_brain)?.label})` : ''}</option>
+              <option value="personal">My API</option>
               {brains.map((b) => <option key={b.id} value={b.id} disabled={!b.available}>{b.label}{b.available ? '' : ' — not set up'}</option>)}
             </select>
           </label>
         )}>
+        {personal && (
+          <fieldset className="personal-api" disabled={running}>
+            <legend>My API · OpenAI-compatible chat</legend>
+            <label>HTTPS base URL
+              <input type="url" className="field" value={base} spellCheck={false} maxLength={500}
+                onChange={(e) => { setBase(e.target.value); setKey('') }} />
+            </label>
+            <label>Model ID
+              <input className="field" value={model} placeholder="Model from your provider" maxLength={150}
+                spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+            </label>
+            <label>API key
+              <input className="field" type="password" value={key} autoComplete="off" maxLength={4096}
+                placeholder="Cleared when you leave this page" onChange={(e) => setKey(e.target.value)} />
+            </label>
+            <div className="row"><button className="btn sm" onClick={() => setKey('')} disabled={!key}>Clear key</button></div>
+            <div className="small muted">Use a trusted provider. CodeLens adds /chat/completions to the base URL.
+              Sending shares your key, main file, input, expected output and question with that provider. Charges may apply.
+              Suggestions are untested. CodeLens keeps your key in memory only.</div>
+          </fieldset>
+        )}
         <div className="goals" role="radiogroup" aria-label="Goal">
           {GOALS.map(({ id, label, icon: Icon }) => (
             <button key={id} role="radio" aria-checked={goal === id} className={`goal ${goal === id ? 'on' : ''}`} onClick={() => setGoal(id)}><Icon size={15} />{label}</button>
@@ -191,7 +219,7 @@ export default function AgentPage() {
           <div style={{ marginBottom: 12 }}>
             <label className="lbl" htmlFor="agent-question">{goal === 'ask' ? 'Your question' : 'The change to try'}</label>
             <input id="agent-question" className="field" value={question} placeholder={QUESTION_HINT[goal]}
-              onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && question.trim()) runAgent() }} />
+              onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { if (!personal && e.key === 'Enter' && question.trim()) runAgent() }} />
           </div>
         )}
         {(goal === 'debug' || goal === 'auto') && (
@@ -209,7 +237,9 @@ export default function AgentPage() {
         <div className="row">
           {running
             ? <button className="btn" onClick={stopAgent}><CircleStop size={16} />Stop</button>
-            : <button className="btn primary" onClick={() => runAgent()} disabled={needsQuestion && !question.trim()}><Play size={15} fill="currentColor" />Run agent</button>}
+            : <button className="btn primary" onClick={() => runAgent(personal ? { base, model, key } : undefined)}
+                disabled={(needsQuestion && !question.trim()) || (personal && !complete)}>
+                <Play size={15} fill="currentColor" />{personal ? 'Send to my API' : 'Run agent'}</button>}
           {agent.start && <span className="chip gray">{agent.start.brain_label}</span>}
           {brains.find((b) => b.id === brain && !b.available) && <span className="muted small">{brains.find((b) => b.id === brain).detail}</span>}
         </div>
@@ -218,7 +248,7 @@ export default function AgentPage() {
       {agent.status === 'preparing' && (
         <InputGate>Before the agent starts it needs the same input you would give the program. Answer here and the agent continues by itself.</InputGate>
       )}
-      {agent.status === 'idle' && (
+      {!personal && agent.status === 'idle' && (
         <Card className="soft">
           <Empty icon={<Bot size={30} />}>
             The agent works in a loop: it <b>perceives</b> (analysis + a real run), <b>reasons</b> about the evidence,
@@ -246,6 +276,7 @@ export default function AgentPage() {
 
       {final && (
         <>
+          {final.brain === 'personal' && <div className="banner">API advice only. Review suggested code before running it.</div>}
           {final.fix && <FixCard fix={final.fix} />}
           {final.optimization?.verified && <SpeedupCard speedup={final.optimization} />}
           <Card title={final.goal === 'explain' ? 'Code Explanation' : final.goal === 'whatif' ? 'What-if result' : final.goal === 'ask' ? 'Answer' : final.goal === 'optimize' ? 'Making it faster' : 'Diagnosis'} icon={<Lightbulb size={18} />}>

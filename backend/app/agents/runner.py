@@ -9,6 +9,7 @@ from .. import config
 from ..evaluation import store
 from .claude_brain import BrainError, ClaudeAgent
 from .local_brain import LocalAgent
+from .personal import Provider
 from .offline import LABEL as OFFLINE_LABEL
 from .offline import OfflineAgent
 from .workspace import Workspace, normalise_output
@@ -17,7 +18,7 @@ GOALS = ("auto", "explain", "debug", "ask", "whatif", "optimize")
 
 
 def _label(brain: str) -> str:
-    return {"offline": OFFLINE_LABEL, "claude": f"Claude ({config.claude_model()})",
+    return {"personal": "My API", "offline": OFFLINE_LABEL, "claude": f"Claude ({config.claude_model()})",
             "local": f"Local LLM ({config.local_model()})"}[brain]
 
 
@@ -43,14 +44,14 @@ def _was_faulty(ws: Workspace) -> bool:
 def run_agent(*, code: str, stdin: str = "", language: str = "python", goal: str = "auto",
               question: str = "", expected_output: str | None = None,
               brain: str = "auto", record: bool = True, seed: int | None = None,
-              files: dict | None = None) -> Iterator[dict]:
+              files: dict | None = None, provider: Provider | None = None) -> Iterator[dict]:
     """Yield the agent's events; the last one is ``final`` (or ``error``).
 
     ``record=False`` keeps benchmark runs out of the learner-facing metrics.
     """
     goal = goal if goal in GOALS else "auto"
     expected = expected_output if expected_output and expected_output.strip() else None
-    chosen = config.resolve_brain(brain)
+    chosen = "personal" if provider and brain == "personal" else config.resolve_brain(brain)
     run_id = uuid.uuid4().hex[:12]
     started = time.perf_counter()
 
@@ -64,7 +65,12 @@ def run_agent(*, code: str, stdin: str = "", language: str = "python", goal: str
     final = None
     try:
         try:
-            for event in _make(chosen, ws, goal, question).run():
+            events = (provider.answer(ws, goal, question) if chosen == "personal"
+                      else _make(chosen, ws, goal, question).run())
+            for event in events:
+                if event["type"] == "error":
+                    yield event
+                    return
                 if event["type"] == "final":
                     final = event
                 else:
@@ -81,6 +87,9 @@ def run_agent(*, code: str, stdin: str = "", language: str = "python", goal: str
                 else:
                     yield event
     except Exception as exc:  # noqa: BLE001 - the stream must always end with a message
+        if chosen == "personal":
+            yield {"type": "error", "message": "The provider request failed. Check your API settings."}
+            return
         yield {"type": "error", "message": f"The agent stopped unexpectedly: {type(exc).__name__}: {exc}"}
         return
     if final is None:
@@ -90,7 +99,7 @@ def run_agent(*, code: str, stdin: str = "", language: str = "python", goal: str
     # An LLM that could not get a fix past the sandbox hands over to the rule-based
     # agent, so a debugging run never ends worse than the offline baseline.
     wants_fix = final.get("goal", goal) in ("debug", "auto")
-    if chosen != "offline" and wants_fix and language == "python" and _was_faulty(ws) \
+    if chosen in ("local", "claude") and wants_fix and language == "python" and _was_faulty(ws) \
             and not final["verified"]:
         yield {"type": "notice", "agent": "Planner",
                "text": "The language model did not produce a fix that passes the sandbox. "
@@ -117,7 +126,7 @@ def run_agent(*, code: str, stdin: str = "", language: str = "python", goal: str
     # The same safety net for optimisation: a language model that did not get a faster version
     # past the sandbox hands over to the rule-based optimiser.
     improved = (final.get("optimization") or {}).get("verified")
-    if chosen != "offline" and final.get("goal", goal) == "optimize" and language == "python" and not improved:
+    if chosen in ("local", "claude") and final.get("goal", goal) == "optimize" and language == "python" and not improved:
         backup_ws, backup = workspace(), None
         try:
             for event in OfflineAgent(backup_ws, "optimize", question).run():

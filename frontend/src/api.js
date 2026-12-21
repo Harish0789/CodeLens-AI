@@ -19,7 +19,6 @@ const remove = (path) => fetch(path, { method: 'DELETE' }).then(unwrap)
 
 export const api = {
   health: () => get('/api/health'),
-  examples: () => get('/api/examples'),
   metrics: () => get('/api/metrics'),
   run: (body) => post('/api/run', body),
   analyze: (body) => post('/api/analyze', body),
@@ -35,9 +34,14 @@ export const api = {
 }
 
 // The agent endpoint streams Server-Sent Events over a POST response.
-export async function streamAgent(body, onEvent, signal) {
+export async function streamAgent(body, onEvent, signal, personal) {
+  const headers = { 'Content-Type': 'application/json' }
+  if (body.brain === 'personal') {
+    headers['X-CodeLens-Key'] = personal.key.trim()
+    body = { ...body, provider_url: personal.base.trim(), provider_model: personal.model.trim() }
+  }
   const res = await fetch('/api/agent/run', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+    method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'error',
   })
   if (!res.ok || !res.body) await unwrap(res)
   const reader = res.body.getReader()
