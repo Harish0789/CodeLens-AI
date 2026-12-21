@@ -796,11 +796,21 @@ class Tracer:
             folder = os.path.dirname(symtab.fullname()).replace("\\", "/")
         except Exception:
             return
-        if not folder or folder in self.skipped or " " in folder or any(norm(folder) == os.path.dirname(u) for u in USER):
+        key = folder if WINDOWS else symtab.fullname()
+        if not folder or key in self.skipped or " " in folder or any(norm(folder) == os.path.dirname(u) for u in USER):
             return
-        self.skipped.add(folder)
+        self.skipped.add(key)
         try:
-            gdb.execute("skip -gfi %s/*" % folder, to_string=True)
+            if WINDOWS:
+                gdb.execute("skip -gfi %s/*" % folder, to_string=True)
+            else:
+                # Use just this compilation unit on Unix. Relative debug paths
+                # in system libraries can resolve under the program directory.
+                filename = key
+                if re.fullmatch(r"[\w./+\-]+", filename):
+                    gdb.execute("skip -file " + filename, to_string=True)
+                else:
+                    return
         except gdb.error:
             pass
 
@@ -859,8 +869,14 @@ class Tracer:
         """A `throw` statement was reached (gdb stops inside the C++ runtime's __cxa_throw)."""
         kind, message = "exception", ""
         try:
-            thing = int(gdb.parse_and_eval("$rcx" if WINDOWS else "$rdi"))     # the thrown object
-            info = int(gdb.parse_and_eval("$rdx" if WINDOWS else "$rsi"))      # its std::type_info
+            # Linux libstdc++ can place its throw catchpoint at a SystemTap
+            # probe after the entry argument registers have been reused.
+            try:
+                thing = int(gdb.parse_and_eval("$_probe_arg0"))
+                info = int(gdb.parse_and_eval("$_probe_arg1"))
+            except (gdb.error, ValueError, TypeError):
+                thing = int(gdb.parse_and_eval("$rcx" if WINDOWS else "$rdi"))
+                info = int(gdb.parse_and_eval("$rdx" if WINDOWS else "$rsi"))
             mangled = gdb.parse_and_eval("(char*)(*(void**)(%d + 8))" % info).string()
             text = gdb.execute("demangle _ZTS" + mangled, to_string=True).strip()
             kind = text.replace("typeinfo name for ", "") or kind
@@ -999,6 +1015,25 @@ def catchpoint(what):
         return None
 
 
+def watch_user_calls():
+    """Stop at user functions even if GDB steps over calls on a mixed library line."""
+    for path in USER:
+        try:
+            symtab = gdb.decode_line("%s:1" % os.path.basename(path))[1][0].symtab
+            for block in (symtab.static_block(), symtab.global_block()):
+                for symbol in block:
+                    if not symbol.is_function or not symbol.symtab or not symbol.line:
+                        continue
+                    if norm(symbol.symtab.fullname()) != path or symbol.name == "main":
+                        continue
+                    try:
+                        gdb.Breakpoint(source=symtab.filename, function=symbol.name, internal=True)
+                    except gdb.error:
+                        continue
+        except (gdb.error, AttributeError, IndexError, TypeError):
+            continue
+
+
 def main():
     for setting in ("pagination off", "confirm off", "width 0", "print thread-events off",
                     "print inferior-events off", "breakpoint pending on", "style enabled off",
@@ -1021,6 +1056,8 @@ def main():
     gdb.events.stop.connect(on_stop)
     gdb.events.exited.connect(on_exit)
     gdb.execute("tbreak main", to_string=True)
+    if not WINDOWS:
+        watch_user_calls()
     if CPP:
         TRACER.catch_throw = catchpoint("throw")
         TRACER.catch_catch = catchpoint("catch")
