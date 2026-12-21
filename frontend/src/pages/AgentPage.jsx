@@ -110,7 +110,7 @@ function FixCard({ fix }) {
       <Diff rows={fix.diff} />
       <p className="small">
         {fix.verified
-          ? <>The agent ran this version in the sandbox: it <b>{fix.verdict}</b>.{fix.output?.trim() ? <> Output: <code className="mono">{fix.output.trim().split('\n').slice(-3).join(' ⏎ ')}</code></> : null}</>
+          ? <>The agent ran this version locally: it <b>{fix.verdict}</b>.{fix.output?.trim() ? <> Output: <code className="mono">{fix.output.trim().split('\n').slice(-3).join(' ⏎ ')}</code></> : null}</>
           : <>When the agent ran this version it <b>{fix.verdict}</b>. Treat it as a partial fix.</>}
       </p>
       {applied && <div className="row" style={{ marginTop: 10 }}><button className="btn sm" onClick={async () => { await run(); setPage('Visualizer') }}><Play size={13} />Visualize the fixed program</button></div>}
@@ -261,7 +261,7 @@ export default function AgentPage() {
             <div className="stats">
               <span className="chip gray">{final.brain_label}</span>
               <span className="chip gray">{plural(stats.tool_calls, 'tool call')}</span>
-              <span className="chip gray">{plural(stats.executions, 'sandbox run')}</span>
+              <span className="chip gray">{plural(stats.executions, 'local run')}</span>
               {stats.rules_fired > 0 && <span className="chip gray">{plural(stats.rules_fired, 'rule')} fired</span>}
               {stats.candidates_searched > 0 && <span className="chip gray">{stats.candidates_searched} variants searched</span>}
               {stats.rounds > 1 && <span className="chip gray">{stats.rounds} rounds</span>}

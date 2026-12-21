@@ -2,6 +2,7 @@
 setlocal
 cd /d "%~dp0"
 title CodeLens AI
+call tools\windows-env.bat
 
 if not exist "backend\.venv\Scripts\python.exe" (
   echo [setup] Creating the Python environment - first run only...
@@ -11,7 +12,7 @@ if not exist "backend\.venv\Scripts\python.exe" (
 if not exist "frontend\dist\index.html" (
   echo [setup] Building the interface - first run only...
   pushd frontend
-  if not exist node_modules call npm install --no-fund --no-audit || goto :fail
+  if not exist node_modules call npm ci --no-fund --no-audit || goto :fail
   call npm run build || goto :fail
   popd
 )
@@ -26,5 +27,5 @@ goto :eof
 
 :fail
 echo.
-echo Setup failed - read the message above. Python 3.11+ and Node.js 20+ must be installed.
+echo Setup failed - check the message above. Use Python 3.11+ and Node.js 22.12+ with npm.
 pause

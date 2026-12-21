@@ -55,7 +55,7 @@ def local_key() -> str:
 
 
 def preferred_brain() -> str:
-    return setting("CODELENS_BRAIN", "auto").lower()
+    return setting("CODELENS_BRAIN", "offline").lower()
 
 
 def claude_configured() -> bool:

@@ -19,7 +19,7 @@ const LOOP = [
 ]
 
 export default function Home() {
-  const { setPage, loadExample, examples } = useApp()
+  const { setPage, loadExample, examples, health, online, refreshHealth } = useApp()
   const tryAgent = () => {
     const bug = examples.find((e) => e.id === 'two_problems')
     if (bug) loadExample(bug)
@@ -33,9 +33,8 @@ export default function Home() {
           <h1>CodeLens <span>AI</span></h1>
           <p className="tagline">Write • Run • Visualize • Understand</p>
           <p className="lead">
-            Static analysis, dynamic execution tracing and an AI agent in one place. The agent does not guess
-            what your code does: it runs it, inspects the trace, proves its fixes by re-executing them and
-            explains using the values it observed.
+            Follow a program one line at a time. Check how each variable changes, predict the next step,
+            then print a study sheet for revision. The agent can try fixes on your sample input.
           </p>
           <div className="cta">
             <button className="btn dark" onClick={() => setPage('Editor')}><Play size={18} fill="currentColor" />Get Started</button>
@@ -52,6 +51,27 @@ export default function Home() {
           <div><span className="ln">5</span><span className="fn">print</span>(<span className="st">"Factorial:"</span>, fact)</div>
         </div>
       </div>
+
+      <section className="language-check" aria-labelledby="tools-title">
+        <div className="tools-title">
+          <h2 id="tools-title">Languages on this computer</h2>
+          <button className="btn outline" onClick={refreshHealth}>Check again</button>
+        </div>
+        {online && health?.languages ? (
+          <ul>
+            {health.languages.map((lang) => (
+              <li key={lang.id}>
+                <strong>{lang.label}</strong>
+                <span className={lang.trace ? 'ready' : 'limited'}>
+                  {lang.trace ? 'Run and trace' : lang.available ? 'Run only' : 'Setup needed'}
+                </span>
+                {lang.hint && <small>{lang.hint}</small>}
+              </li>
+            ))}
+          </ul>
+        ) : <p>{online === false ? 'Start the local backend, then check again.' : 'Checking installed tools…'}</p>}
+        <p>Only use trusted code. Programs and suggested fixes run locally and can access your files and network.</p>
+      </section>
 
       <div className="features">
         {FEATURES.map(({ page, icon: Icon, color, soft, title, text }) => (

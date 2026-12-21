@@ -15,7 +15,7 @@ const NEEDS_API = 7
 
 const PAGES = [
   { name: 'Home', icon: HomeIcon, view: Home, subtitle: 'Write · Run · Visualize · Understand' },
-  { name: 'Editor', icon: Code2, view: EditorPage, subtitle: 'Write code, give it input and run it in the sandbox.' },
+  { name: 'Editor', icon: Code2, view: EditorPage, subtitle: 'Programs run on your computer. Only run code you trust.' },
   { name: 'Visualizer', icon: Eye, view: VisualizerPage, subtitle: 'Step through the real execution, one line at a time.' },
   { name: 'Study Sheet', icon: TableProperties, view: SheetPage, tag: 'NEW', subtitle: 'A one-page trace table of your program, with the working shown.' },
   { name: 'AI Agent', icon: Bot, view: AgentPage, tag: 'AGENT', subtitle: 'An agent that plans, uses tools, verifies its fixes and explains.' },
@@ -87,7 +87,6 @@ export default function App() {
             <button className="icon-btn" onClick={() => setDark(!dark)} title="Toggle theme" aria-label="Toggle theme">
               {dark ? <Sun size={19} /> : <Moon size={19} />}
             </button>
-            <div className="profile"><div className="avatar">H</div><span>Harish</span></div>
           </div>
         </header>
         {online && health && (health.api || 0) < NEEDS_API && (

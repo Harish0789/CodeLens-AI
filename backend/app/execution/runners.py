@@ -39,8 +39,16 @@ def available_languages() -> list[dict]:
     out = []
     for key, spec in LANGUAGES.items():
         missing = [tool for tool in spec["needs"] if shutil.which(tool) is None]
+        trace = not missing and tracer_for(key) is not None
+        hint = ""
+        if missing:
+            hint = "Add " + " and ".join(missing) + " to PATH, then restart CodeLens."
+        elif not trace and key in ("c", "cpp"):
+            hint = "Install GDB with Python support to step through this language."
+        elif not trace and key == "java":
+            hint = "Use a full JDK with jdk.jdi and jdk.compiler for tracing."
         out.append({"id": key, "label": spec["label"], "available": not missing,
-                    "trace": not missing and tracer_for(key) is not None, "missing": missing})
+                    "trace": trace, "missing": missing, "hint": hint})
     return out
 
 

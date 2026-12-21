@@ -11,3 +11,25 @@ backend/data/
 # Node
 frontend/node_modules/
 frontend/dist/
+
+# Local course materials and generated artifacts
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.db
+*.db-*
+*.sqlite*
+*.log
+backups/
+report/
+*.pdf
+*.docx
+datasets/*.jsonl
+datasets/summary.json
+docs/evaluation_results.*
+.venv/
+.vscode/
+.idea/
+.DS_Store

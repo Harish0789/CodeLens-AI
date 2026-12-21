@@ -6,7 +6,7 @@ isolated interpreter (``python -I``) with:
 * a wall-clock deadline and a hard parent-side timeout,
 * a cap on recorded trace events (so infinite loops yield a *truncated trace*
   instead of hanging),
-* an import allow-list and no file access,
+* an optional import allow-list and restricted builtins in strict mode,
 * an environment stripped of anything that looks like a credential.
 
 This is a best-effort sandbox for a local learning tool, not a security

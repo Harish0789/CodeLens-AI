@@ -19,7 +19,9 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,16 +38,29 @@ from .evaluation import quiz, store
 from .execution import runners
 from .execution.trace import quick_run, trace_any, trace_program
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 API_LEVEL = 7
 MAX_CODE = 20000
 
 app = FastAPI(title="CodeLens AI", version=VERSION)
+DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=list(DEV_ORIGINS),
     allow_methods=["*"], allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def local_browser_only(request: Request, call_next):
+    """Reject unrelated browser origins before they can start a run."""
+    origin = request.headers.get("origin")
+    if origin is not None and origin not in (*DEV_ORIGINS, f"http://{request.headers['host']}"):
+        return JSONResponse({"detail": "Open CodeLens from its local address."}, status_code=403)
+    return await call_next(request)
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
 class CodeRequest(BaseModel):

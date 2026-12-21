@@ -689,3 +689,15 @@ table.trace tr.gap td { text-align: center; color: var(--muted); font-style: ita
   .sheet { font-size: 12px; }
   .table-wrap, .listing, .listing.long { overflow: visible; max-height: none; }
 }
+
+/* Setup status on the home page */
+.language-check { margin: 0 16px 24px; padding: 18px 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.tools-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.tools-title h2 { font-size: 18px; }
+.language-check ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 14px; margin: 16px 0; padding: 0; list-style: none; }
+.language-check li { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.language-check li span { font-size: 13px; font-weight: 600; }
+.language-check .ready { color: var(--green); }
+.language-check .limited { color: var(--amber); }
+.language-check small, .language-check p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.language-check p { border-top: 1px solid var(--line); padding-top: 12px; }
