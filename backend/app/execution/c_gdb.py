@@ -553,30 +553,34 @@ class Tracer:
         frames.reverse()
         return frames
 
-    def global_values(self):
+    def global_values(self, frames):
         if self.globals is None:
             self.globals = []
             seen = set()
-            for path in CFG["sources"]:
+            # A system library can also have a main.c. Use the stopped
+            # learner's actual compilation unit instead of resolving a basename.
+            units = {path: sal.symtab for _, _, path, sal in frames if path in USER}
+            for symtab in units.values():
                 try:
-                    symtab = gdb.decode_line("%s:1" % os.path.basename(path))[1][0].symtab
                     blocks = (symtab.global_block(), symtab.static_block())
                 except Exception:
                     continue
                 for block in blocks:
                     for sym in block:
                         try:
-                            mine = sym.is_variable and sym.symtab is not None and norm(sym.symtab.fullname()) in USER
+                            # ELF globals may be unresolved until GDB reads their value.
+                            variable = sym.is_variable or sym.addr_class == getattr(gdb, "SYMBOL_LOC_UNRESOLVED", -1)
+                            mine = variable and sym.symtab is not None and norm(sym.symtab.fullname()) in USER
                         except Exception:
                             mine = False
-                        if mine and sym.name not in seen and not sym.name.startswith("__") and not sym.needs_frame:
+                        if mine and sym.name and sym.name not in seen and not sym.name.startswith("__"):
                             seen.add(sym.name)
                             self.globals.append(sym)
             self.globals.sort(key=lambda s: s.line)
         values = {}
         for sym in self.globals:
             try:
-                values[sym.name] = self.ser.ser(sym.value())
+                values[sym.name] = self.ser.ser(sym.value(frames[0][0]))
             except Exception:
                 continue
         return values
@@ -617,7 +621,7 @@ class Tracer:
         self.ser.new_stop()
         count = min(len(frames), len(self.stack))
         bottom_line = frames[0][3].line if frames else 0
-        out = [{"id": 0, "func": "<module>", "line": bottom_line, "locals": self.global_values()}]
+        out = [{"id": 0, "func": "<module>", "line": bottom_line, "locals": self.global_values(frames)}]
         full = count + 1 <= FULL_STACK_DEPTH
         for idx in range(count):
             frame, name, _path, sal = frames[idx]
