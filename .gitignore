@@ -1,0 +1,13 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and local data
+backend/.env
+backend/data/
+
+# Node
+frontend/node_modules/
+frontend/dist/
